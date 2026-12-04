@@ -112,8 +112,14 @@ label,.lab{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 input,select,textarea{width:100%;font:16px var(--sans);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 textarea{resize:vertical;line-height:1.6}
 .lh{display:flex;justify-content:space-between;align-items:end}
-.rrow{display:grid;grid-template-columns:minmax(0,1fr) 70px auto 70px auto 40px;gap:6px;align-items:center;margin-bottom:6px}
-@media(max-width:520px){.rrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto 40px}.rrow select{grid-column:1/-1}}
+.rrow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:grid;gap:6px}
+.rrow .rtop{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px;align-items:center}
+.rrange{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px}
+.rrange input{width:64px;text-align:center;padding:10px 6px}
+.rrange .sep{margin:0 4px;color:var(--mute)}
+.rhint{font-size:12.5px;color:var(--mute);margin:-6px 0 8px}
+.topic{font:700 18px/1.4 var(--serif);color:var(--ink);margin:4px 0 8px;display:flex;gap:8px;align-items:baseline}
+.topic small{font:700 12px var(--sans);color:var(--wine);background:var(--wine-s);padding:2px 8px;border-radius:999px;white-space:nowrap}
 .qrow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;gap:6px}
 .qrow .qh{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
 .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;min-height:40px}
@@ -158,7 +164,12 @@ const STATUS={reading:'읽는 중',done:'완독',paused:'잠시 멈춤'};
 const BIBLE=('창세기50 출애굽기40 레위기27 민수기36 신명기34 여호수아24 사사기21 룻기4 사무엘상31 사무엘하24 열왕기상22 열왕기하25 역대상29 역대하36 에스라10 느헤미야13 에스더10 욥기42 시편150 잠언31 전도서12 아가8 이사야66 예레미야52 예레미야애가5 에스겔48 다니엘12 호세아14 요엘3 아모스9 오바댜1 요나4 미가7 나훔3 하박국3 스바냐3 학개2 스가랴14 말라기4|마태복음28 마가복음16 누가복음24 요한복음21 사도행전28 로마서16 고린도전서16 고린도후서13 갈라디아서6 에베소서6 빌립보서4 골로새서4 데살로니가전서5 데살로니가후서3 디모데전서6 디모데후서4 디도서3 빌레몬서1 히브리서13 야고보서5 베드로전서5 베드로후서3 요한일서5 요한이서1 요한삼서1 유다서1 요한계시록22')
   .split('|').flatMap((g,t)=>g.split(' ').map(x=>{const m=x.match(/^(\D+)(\d+)$/);return{name:m[1],ch:+m[2],nt:t===1}}));
 const TOTAL=BIBLE.reduce((a,b)=>a+b.ch,0);
-const rText=r=>{const b=BIBLE[r.book];return b?`${b.name} ${r.from===r.to?r.from:r.from+'–'+r.to}장`:''};
+const rText=r=>{const b=BIBLE[r.book];if(!b)return'';
+  if(!r.fv&&!r.tv)return `${b.name} ${r.from===r.to?r.from:r.from+'–'+r.to}장`;
+  const fv=r.fv||1;
+  if(r.from===r.to)return `${b.name} ${r.from}장 ${r.tv&&r.tv!==fv?fv+'–'+r.tv:fv}절`;
+  return `${b.name} ${r.from}장 ${fv}절 – ${r.to}장${r.tv?' '+r.tv+'절':''}`};
+const topicHtml=t=>t?`<p class="topic"><small>주제</small><span>${esc(t)}</span></p>`:'';
 
 /* ---------- 저장소: 클라우드(db) 우선, 없으면 이 브라우저 ---------- */
 const docs=new Map();const LS='bible-reading-journal-v1';
@@ -204,6 +215,7 @@ function biblePanel(date){
   if(!e)return `<div class="card" id="panel"><h2>${fmt(date)}</h2><p class="muted">이 날의 성경 기록이 없어요.</p><button class="btn wine" data-act="bible-edit" data-date="${date}">이 날 말씀 기록하기</button></div>`;
   const rs=e.readings||[],qs=e.quotes||[];
   return `<div class="card" id="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${fmt(date)}</h2><div><button class="link" data-act="bible-edit" data-date="${date}">수정</button><button class="link danger" data-act="bible-del" data-date="${date}">삭제</button></div></div>
+  ${topicHtml(e.topic)}
   ${rs.length?`<div class="chips">${rs.map(r=>`<span class="chip">${esc(rText(r))}</span>`).join('')}</div>`:''}
   ${qs.length?`<div class="sec"><h3>인상 깊은 구절</h3>${qs.map(q=>`<div class="qcard">${q.ref?`<div class="ref">${esc(q.ref)}</div>`:''}${q.text?`<blockquote class="quote">${esc(q.text)}</blockquote>`:''}${q.thought?`<div class="mine"><span>내 생각</span>${esc(q.thought)}</div>`:''}</div>`).join('')}</div>`:''}
   ${e.thought?`<div class="sec"><h3>오늘의 묵상 · 적용</h3><div class="mine" style="background:var(--wine-s)">${esc(e.thought)}</div></div>`:''}</div>`}
@@ -222,7 +234,7 @@ function vHome(){
   <div class="hero"><div><p class="muted" style="margin:0 0 4px">${fmt(TODAY)}</p><h1>오늘의 말씀과 한 페이지</h1></div></div>
   <div class="today">
     <div class="card tc b"><i class="rib"></i><h2>오늘의 성경</h2>
-      ${t?`${(t.readings||[]).length?`<div class="chips">${t.readings.map(r=>`<span class="chip">${esc(rText(r))}</span>`).join('')}</div>`:''}
+      ${t?`${topicHtml(t.topic)}${(t.readings||[]).length?`<div class="chips">${t.readings.map(r=>`<span class="chip">${esc(rText(r))}</span>`).join('')}</div>`:''}
         ${(t.quotes||[])[0]&&t.quotes[0].text?`<blockquote class="quote">${esc(t.quotes[0].text)}</blockquote>`:''}
         <div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="go-date" data-date="${TODAY}">기록 보기</button><button class="btn sm" data-act="bible-edit" data-date="${TODAY}">수정</button></div>`
       :`<p class="muted">아직 오늘 읽은 말씀을 기록하지 않았어요.</p><button class="btn wine" data-act="bible-edit" data-date="${TODAY}">오늘 말씀 기록하기</button>`}
@@ -243,10 +255,10 @@ function vHome(){
 }
 function bibleList(){
   const q=S.bq.trim().toLowerCase();
-  const es=bibles().filter(e=>!q||JSON.stringify([e.date,(e.readings||[]).map(rText),e.quotes,e.thought]).toLowerCase().includes(q));
+  const es=bibles().filter(e=>!q||JSON.stringify([e.date,e.topic,(e.readings||[]).map(rText),e.quotes,e.thought]).toLowerCase().includes(q));
   if(!es.length)return `<div class="empty">${q?'검색 결과가 없어요.':'아직 기록이 없어요. 달력에서 날짜를 골라 첫 기록을 남겨 보세요.'}</div>`;
   return es.map(e=>{const q0=(e.quotes||[]).find(x=>x.text)||{};const rs=(e.readings||[]).map(rText).join(', ');
-    return `<button class="li" data-act="go-date" data-date="${e.date}"><span class="d">${fmt(e.date)}</span><span><span style="font-weight:600">${esc(rs||'읽은 범위 없음')}</span><span class="s" style="display:block">${esc(q0.text||e.thought||'')}</span></span></button>`}).join('');
+    return `<button class="li" data-act="go-date" data-date="${e.date}"><span class="d">${fmt(e.date)}</span><span>${e.topic?`<span style="font:700 16px var(--serif);display:block">${esc(e.topic)}</span>`:''}<span style="font-weight:600${e.topic?';font-size:14px;color:var(--wine)':''}">${esc(rs||'읽은 범위 없음')}</span><span class="s" style="display:block">${esc(q0.text||e.thought||'')}</span></span></button>`}).join('');
 }
 function vBible(){
   const chs={};bibles().forEach(e=>(e.readings||[]).forEach(r=>{for(let c=r.from;c<=r.to;c++)(chs[r.book]=chs[r.book]||new Set()).add(c)}));
@@ -308,18 +320,22 @@ function closeModal(v=false){const o=$('#ov');o.hidden=true;o.innerHTML='';docum
 function ask(msg,ok='삭제'){return new Promise(res=>{openModal(`<h2>확인</h2><p>${esc(msg)}</p><div class="acts"><button class="btn" data-act="close">취소</button><button class="btn danger" data-act="cf-ok">${esc(ok)}</button></div>`);mres=res})}
 let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='show'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',2400)}
 const bookOpts=sel=>['구약','신약'].map((g,t)=>`<optgroup label="${g}">${BIBLE.map((b,i)=>b.nt===!!t?`<option value="${i}"${i===sel?' selected':''}>${b.name}</option>`:'').join('')}</optgroup>`).join('');
-const readRow=r=>`<div class="rrow"><select class="r-book" aria-label="책">${bookOpts(r.book)}</select><input class="r-from" type="number" min="1" inputmode="numeric" value="${esc(r.from)}" aria-label="시작 장"><span>~</span><input class="r-to" type="number" min="1" inputmode="numeric" value="${esc(r.to)}" aria-label="끝 장"><span>장</span><button type="button" class="x" data-act="row-del" aria-label="범위 삭제">×</button></div>`;
+const readRow=r=>`<div class="rrow"><div class="rtop"><select class="r-book" aria-label="책">${bookOpts(r.book)}</select><button type="button" class="x" data-act="row-del" aria-label="범위 삭제">×</button></div>
+  <div class="rrange"><input class="r-from" type="number" min="1" inputmode="numeric" value="${esc(r.from)}" aria-label="시작 장"><span>장</span><input class="r-fv" type="number" min="1" inputmode="numeric" value="${esc(r.fv||'')}" placeholder="–" aria-label="시작 절 (선택)"><span>절</span>
+  <span class="sep">~</span><input class="r-to" type="number" min="1" inputmode="numeric" value="${esc(r.to)}" aria-label="끝 장"><span>장</span><input class="r-tv" type="number" min="1" inputmode="numeric" value="${esc(r.tv||'')}" placeholder="–" aria-label="끝 절 (선택)"><span>절</span></div></div>`;
 const quoteRow=q=>`<div class="qrow"><div class="qh"><input class="q-ref" placeholder="구절 위치 (예: 요 15:5, 주일 설교)" value="${esc(q.ref)}" aria-label="구절 위치"><button type="button" class="x" data-act="row-del" aria-label="구절 삭제">×</button></div><textarea class="q-text" rows="2" placeholder="인상 깊은 구절이나 들은 말씀" aria-label="구절">${esc(q.text)}</textarea><textarea class="q-thought" rows="2" placeholder="내 생각" aria-label="내 생각">${esc(q.thought)}</textarea></div>`;
 function nextReading(date){const p=bibles().find(e=>e.date<date&&(e.readings||[]).length);if(!p)return{book:0,from:1,to:1};
   const r=p.readings[p.readings.length-1];let b=r.book,c=r.to+1;if(c>BIBLE[b].ch){b=(b+1)%BIBLE.length;c=1}return{book:b,from:c,to:c}}
 function bibleEditor(date){
   const e=docs.get('b-'+date);const rs=e?(e.readings||[]):[nextReading(date)];const qs=e&&(e.quotes||[]).length?e.quotes:[{}];
   openModal(`<form data-form="bible" data-orig="${esc(date)}"><h2>성경 기록</h2>
+  <label for="f-topic">주제</label><input id="f-topic" maxlength="80" placeholder="예) 참 포도나무 되신 예수님, 주일 설교 ‘믿음의 걸음’" value="${esc(e&&e.topic)}">
   <label for="f-date">날짜</label><input id="f-date" type="date" value="${esc(date)}" required>
-  <div class="lh"><span class="lab">읽은 범위</span><button type="button" class="link" data-act="add-r">+ 범위 추가</button></div><div id="rrows">${rs.map(readRow).join('')}</div>
+  <div class="lh"><span class="lab">읽은 범위</span><button type="button" class="link" data-act="add-r">+ 범위 추가</button></div>
+  <p class="rhint">절은 비워 두면 장 단위로 기록돼요. 예) 3장 16절 ~ 3장 21절</p><div id="rrows">${rs.map(readRow).join('')}</div>
   <div class="lh"><span class="lab">인상 깊은 구절과 내 생각</span><button type="button" class="link" data-act="add-q">+ 구절 추가</button></div><div id="qrows">${qs.map(quoteRow).join('')}</div>
   <label for="f-thought">오늘의 묵상 · 적용</label><textarea id="f-thought" rows="4" placeholder="말씀을 통해 깨달은 점, 오늘 실천할 것, 기도 제목">${esc(e&&e.thought)}</textarea>
-  <p class="err" id="ferr"></p><div class="acts"><button type="button" class="btn" data-act="close">취소</button><button class="btn wine">저장</button></div></form>`)}
+  <p class="err" id="ferr"></p><div class="acts"><button type="button" class="btn" data-act="close">취소</button><button class="btn wine">저장</button></div></form>`);$('#f-topic').focus()}
 function bookEditor(id){
   const b=id?docs.get(id):null;const v=b||{status:'reading',start:TODAY,color:COLORS[(books().length)%COLORS.length]};
   openModal(`<form data-form="book" data-id="${esc(id||'')}"><h2>${b?'책 정보 수정':'새 책 등록'}</h2>
@@ -394,11 +410,17 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]
   if(k==='bible'){const date=$('#f-date').value,orig=f.dataset.orig;if(!okDate(date))return ferr('날짜를 골라 주세요.');
     if(date!==orig&&docs.has('b-'+date))return ferr('그 날짜에는 이미 기록이 있어요. 해당 날짜에서 수정해 주세요.');
     const readings=[...f.querySelectorAll('.rrow')].map(r=>{const b=+r.querySelector('.r-book').value;let a=parseInt(r.querySelector('.r-from').value),z=parseInt(r.querySelector('.r-to').value)||a;
-      if(!a||!BIBLE[b])return null;const mx=BIBLE[b].ch;a=Math.min(Math.max(a,1),mx);z=Math.min(Math.max(z,1),mx);if(a>z)[a,z]=[z,a];return{book:b,from:a,to:z}}).filter(Boolean);
+      if(!a||!BIBLE[b])return null;const mx=BIBLE[b].ch;a=Math.min(Math.max(a,1),mx);z=Math.min(Math.max(z,1),mx);
+      const vv=s=>{const n=parseInt(r.querySelector(s).value);return n>0?Math.min(n,200):null};let fv=vv('.r-fv'),tv=vv('.r-tv');
+      if(a>z){[a,z]=[z,a];[fv,tv]=[tv,fv]}
+      if(a===z&&fv&&tv&&fv>tv)[fv,tv]=[tv,fv];
+      if(a===z&&fv&&!tv)tv=fv;
+      if(!fv&&tv)fv=1;
+      return fv?{book:b,from:a,to:z,fv,tv}:{book:b,from:a,to:z}}).filter(Boolean);
     const quotes=[...f.querySelectorAll('.qrow')].map(q=>({ref:vd(q.querySelector('.q-ref').value),text:vd(q.querySelector('.q-text').value),thought:vd(q.querySelector('.q-thought').value)})).filter(q=>q.ref||q.text||q.thought);
-    const thought=vd($('#f-thought').value);if(!readings.length&&!quotes.length&&!thought)return ferr('읽은 범위, 구절, 묵상 중 하나는 적어 주세요.');
+    const thought=vd($('#f-thought').value),topic=vd($('#f-topic').value);if(!topic&&!readings.length&&!quotes.length&&!thought)return ferr('주제, 읽은 범위, 구절, 묵상 중 하나는 적어 주세요.');
     const prev=docs.get('b-'+orig);closeModal();
-    put('b-'+date,{kind:'bible',date,readings,quotes,thought,createdAt:(prev&&prev.createdAt)||now,updatedAt:now});if(prev&&orig!==date)del('b-'+orig);
+    put('b-'+date,{kind:'bible',date,topic,readings,quotes,thought,createdAt:(prev&&prev.createdAt)||now,updatedAt:now});if(prev&&orig!==date)del('b-'+orig);
     S.sel=date;S.month=monthOf(date);render();toast('저장했어요')}
   if(k==='book'){const title=vd($('#b-title').value);if(!title)return ferr('책 제목을 적어 주세요.');const id=f.dataset.id||rid('k');const prev=docs.get(id)||{};
     const status=$('#b-status').value;let end=$('#b-end').value;if(status==='done'&&!end)end=TODAY;const pages=parseInt($('#b-pages').value)||null;const c=f.querySelector('input[name=bc]:checked');
